@@ -1,6 +1,7 @@
 ---
 import Page from "../layouts/Page.astro";
 import PostList from "../layouts/PostList.astro";
+import { publicationUri } from "../lib/atproto.ts";
 import { sortedPosts } from "../lib/sorted-posts.ts";
 import { site } from "../site.config.ts";
 
@@ -8,6 +9,7 @@ const posts = (await sortedPosts()).slice(0, 5);
 ---
 
 <Page>
+  <link slot="head" rel="site.standard.publication" href={publicationUri(site)} />
   <h1>{site.name}</h1>
   <p>{site.description}</p>
   <h2>Recent posts</h2>

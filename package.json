@@ -10,6 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "check": "node scripts/check.ts",
     "typecheck": "astro check",
     "test": "node --test \"test/*.test.ts\"",
     "new": "node scripts/new.ts",

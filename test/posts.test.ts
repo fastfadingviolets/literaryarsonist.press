@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { parsePost, slugify } from "../src/lib/posts.ts";
+import { parsePost, readPosts, slugify } from "../src/lib/posts.ts";
 
 const post = (fields: string, body = "Hi.") => `---\ntitle: A\nrkey: "3lzzzzzzzzz22"\n${fields}\n---\n${body}`;
 
@@ -25,4 +28,14 @@ for (const [name, slug, source, message] of [
 test("makes slugs", () => {
   assert.equal(slugify("  Café: what's *next*? "), "cafe-whats-next");
   assert.equal(slugify("???"), "");
+});
+
+test("rejects two posts with the same rkey", () => {
+  const dir = mkdtempSync(join(tmpdir(), "posts-"));
+  try {
+    for (const name of ["a.md", "b.md"]) writeFileSync(join(dir, name), post("pubDate: 2026-12-30"));
+    assert.throws(() => readPosts(dir), /same rkey/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
