@@ -1,6 +1,6 @@
 # literaryarsonist.press
 
-A personal site with two publications, a blog and notes. Each post is a Markdown file whose folder decides its publication: `posts/notes/foo.md` appears at `/notes/foo/`. Pushing to `main` puts it on the site, publishes it as a [standard.site](https://standard.site) record, and adds it to that publication's feed. Buttondown emails out any feed you connect to it.
+A personal site with a publication, Tenants of the House, at `/notes/`. It can have more than one. Each post is a Markdown file whose folder decides its publication: `posts/notes/foo.md` appears at `/notes/foo/`. Pushing to `main` puts it on the site, publishes it as a [standard.site](https://standard.site) record, and adds it to that publication's feed. Buttondown emails out any feed you connect to it.
 
 ```
 posts/*/*.md ─► GitHub Action ─► GitHub Pages ─► atproto record
@@ -10,10 +10,10 @@ posts/*/*.md ─► GitHub Action ─► GitHub Pages ─► atproto record
 ## Write a post
 
 ```sh
-pnpm new blog "Title of the post"   # or notes. Makes drafts/blog/title-of-the-post.md
-vim drafts/blog/title-of-the-post.md
-pnpm ready blog/title-of-the-post   # dates it and moves it to posts/blog/
-pnpm dev                            # preview
+pnpm new notes "Title of the post"   # makes drafts/notes/title-of-the-post.md
+vim drafts/notes/title-of-the-post.md
+pnpm ready notes/title-of-the-post   # dates it and moves it to posts/notes/
+pnpm dev                             # preview
 git add posts && git commit -m "Post: title" && git push
 ```
 
@@ -21,7 +21,7 @@ git add posts && git commit -m "Post: title" && git push
 
 - `drafts/` is not in git, because this repo is public. Drafts exist only on your machine.
 - Never change a post's `rkey`: it ties the file to its record.
-- Never rename a post, or move it to the other publication, once it's published. That could email it again. The Action stops if you do.
+- Never rename a post, or move it to another publication, once it's published. That could email it again. The Action stops if you do.
 - Optional fields are `description` and `tags`. Unknown fields are errors.
 - Put images in `public/images/` and link to them as `/images/cat.jpg`.
 

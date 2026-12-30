@@ -25,23 +25,16 @@ export type Site = {
 /** Everything that identifies the site. Set here and nowhere else. */
 export const site: Site = {
   url: "https://literaryarsonist.press",
-  name: "Tenants of the House",
-  description: "Wet notes",
+  name: "Violet writes",
+  description: "Pick a lane",
   timeZone: "America/Toronto",
   did: "did:plc:j3w6epaoicv72rsppeplh2y7",
   publications: [
     {
-      slug: "blog",
-      label: "Blog",
-      name: "Tenants of the House",
-      description: "Wet notes",
-      rkey: "3n5vqy324awki",
-    },
-    {
       slug: "notes",
       label: "Notes",
-      name: "Notes",
-      description: "Short notes.",
+      name: "Tenants of the House",
+      description: "Thoughts",
       rkey: "3n5vrnlw5dgfa",
     },
   ],
