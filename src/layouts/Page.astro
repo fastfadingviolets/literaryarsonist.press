@@ -17,6 +17,7 @@ const { title, description = site.description } = Astro.props;
     <title>{title ? `${title} · ${site.name}` : site.name}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     <slot name="head" />
     <style is:global>
       :root {
@@ -37,6 +38,15 @@ const { title, description = site.description } = Astro.props;
       }
       nav a {
         margin-right: 1rem;
+      }
+      /* Markdown footnotes use this for their heading. */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
     </style>
   </head>
