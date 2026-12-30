@@ -1,8 +1,8 @@
 ---
-title: "Sample post"
+title: "First post"
 rkey: "3n5vqy37o4jw6"
 pubDate: 2026-12-30T17:00:00.000Z
-description: "Exercises everything a post can contain. Replace it before the first push."
+description: "Does this work"
 tags: ["test"]
 ---
 
