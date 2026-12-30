@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parsePost, readPosts, slugify } from "../src/lib/posts.ts";
+import { datePost, parsePost, readPosts, slugify } from "../src/lib/posts.ts";
 
 const post = (fields: string, body = "Hi.") => `---\ntitle: A\nrkey: "3lzzzzzzzzz22"\n${fields}\n---\n${body}`;
 
@@ -38,4 +38,12 @@ test("rejects two posts with the same rkey", () => {
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+test("dates a draft, replacing any old date and keeping everything else", () => {
+  const date = new Date("2026-12-30T14:00:00Z");
+  const draft = '---\ntitle: A # note\npubDate: 2020-01-01\nrkey: "3lzzzzzzzzz22"\n---\n\nHi.\n\n---\n\nBye.\n';
+  const dated = datePost(draft, date);
+  assert.equal(dated, '---\ntitle: A # note\nrkey: "3lzzzzzzzzz22"\npubDate: 2026-12-30T14:00:00.000Z\n---\n\nHi.\n\n---\n\nBye.\n');
+  assert.equal(datePost(dated, date), dated);
 });

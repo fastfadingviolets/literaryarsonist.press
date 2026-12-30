@@ -1,7 +1,7 @@
 // pnpm ready <slug>: date a draft and move it into posts/.
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { parsePost, splitFrontmatter } from "../src/lib/posts.ts";
+import { datePost, parsePost } from "../src/lib/posts.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -17,9 +17,7 @@ if (!existsSync(from)) fail(`${from} does not exist.`);
 if (existsSync(to)) fail(`${to} already exists.`);
 
 try {
-  const { frontmatter, body } = splitFrontmatter(readFileSync(from, "utf8"));
-  const undated = frontmatter.replace(/^pubDate:.*\r?\n?/m, "").trimEnd();
-  const source = `---\n${undated}\npubDate: ${new Date().toISOString()}\n---\n\n${body}\n`;
+  const source = datePost(readFileSync(from, "utf8"), new Date());
   parsePost(slug, source);
   writeFileSync(to, source, { flag: "wx" });
   unlinkSync(from);

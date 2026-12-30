@@ -13,12 +13,15 @@ export const DOCUMENT = "site.standard.document";
 export const publicationUri = (site: Site) => `at://${site.did}/${PUBLICATION}/${site.publicationRkey}`;
 export const documentUri = (site: Site, rkey: string) => `at://${site.did}/${DOCUMENT}/${rkey}`;
 
+export const NO_REAL_DID = "src/site.config.ts: did is not a real account ID";
 export const hasRealDid = (site: Site) => /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/.test(site.did);
 
-/** Fields this site writes. Anything else on a record was added by another app. */
-export const DOCUMENT_FIELDS = [
-  "$type", "site", "path", "title", "description", "publishedAt", "tags", "content", "textContent",
-];
+/**
+ * What a record should become: our fields, plus anything another app added to it.
+ * The builders below set every field we own, using undefined for "remove this".
+ */
+export const mergeRecord = (existing: object, ours: object): Record<string, unknown> =>
+  JSON.parse(JSON.stringify({ ...existing, ...ours }));
 
 export function documentRecord(site: Site, post: Post) {
   return {
@@ -26,9 +29,9 @@ export function documentRecord(site: Site, post: Post) {
     site: publicationUri(site),
     path: postPath(post.slug),
     title: post.title,
-    ...(post.description && { description: post.description }),
+    description: post.description || undefined,
     publishedAt: post.pubDate.toISOString(),
-    ...(post.tags?.length && { tags: post.tags }),
+    tags: post.tags?.length ? post.tags : undefined,
     content: {
       $type: "at.markpub.markdown",
       flavor: "gfm",
@@ -44,7 +47,7 @@ export function publicationRecord(site: Site, icon?: unknown) {
     url: site.url,
     name: site.name,
     description: site.description,
-    ...(icon ? { icon } : {}),
+    icon,
     preferences: { showInDiscover: true },
   };
 }

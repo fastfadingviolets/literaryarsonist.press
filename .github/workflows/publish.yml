@@ -57,7 +57,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --prod
       - run: pnpm records --write
         env:
           ATPROTO_APP_PASSWORD: ${{ secrets.ATPROTO_APP_PASSWORD }}

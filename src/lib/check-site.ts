@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { XMLParser } from "fast-xml-parser";
-import { ELEMENT_NODE, type Node, parse, walkSync } from "ultrahtml";
+import { type Node, parse } from "ultrahtml";
+import { querySelectorAll } from "ultrahtml/selector";
 import type { Site } from "../site.config.ts";
-import { DOCUMENT, documentUri, hasRealDid, PUBLICATION, publicationUri } from "./atproto.ts";
+import { DOCUMENT, documentUri, hasRealDid, NO_REAL_DID, PUBLICATION, publicationUri } from "./atproto.ts";
 import type { Post } from "./posts.ts";
 import { postPath } from "./urls.ts";
 
@@ -14,22 +15,21 @@ export function checkSite({ dist, posts, site, allowPlaceholder }: Options): str
   const problems: string[] = [];
   const expect = (ok: boolean, problem: string) => void (ok || problems.push(problem));
 
-  expect(allowPlaceholder || hasRealDid(site), "src/site.config.ts: did is not a real account ID");
+  expect(allowPlaceholder || hasRealDid(site), NO_REAL_DID);
 
   // Tags: exactly the right one on each post and the homepage, and none elsewhere.
-  const expected = new Map([["index.html", { rel: PUBLICATION, href: publicationUri(site) }]]);
+  const expected = new Map([["index.html", `${PUBLICATION} ${publicationUri(site)}`]]);
   for (const post of posts) {
     const page = join(postPath(post.slug), "index.html").slice(1);
-    expected.set(page, { rel: DOCUMENT, href: documentUri(site, post.rkey) });
+    expected.set(page, `${DOCUMENT} ${documentUri(site, post.rkey)}`);
     expect(existsSync(join(dist, page)), `${page}: missing`);
   }
   for (const page of readdirSync(dist, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".html"))) {
-    const want = expected.get(page);
     const tags = elements(readFileSync(join(dist, page), "utf8"))
       .filter((el) => el.name === "link" && [DOCUMENT, PUBLICATION].includes(el.attributes.rel))
       .map((el) => `${el.attributes.rel} ${el.attributes.href}`);
-    const wanted = want ? [`${want.rel} ${want.href}`] : [];
-    expect(tags.join() === wanted.join(), `${page}: atproto tag is [${tags}], expected [${wanted}]`);
+    const wanted = expected.get(page) ?? "";
+    expect(tags.join() === wanted, `${page}: atproto tag is [${tags}], expected [${wanted}]`);
   }
 
   const wellKnown = join(dist, ".well-known", PUBLICATION);
@@ -51,7 +51,7 @@ export function checkSite({ dist, posts, site, allowPlaceholder }: Options): str
   for (const item of items) {
     const at = `rss.xml: ${item.link}`;
     expect(urls.has(item.link), `${at} is not a blog post`);
-    expect((item.guid?.["#text"] ?? item.guid) === item.link, `${at} has the wrong ID`);
+    expect(item.guid === item.link, `${at} has the wrong ID`);
     const html = item["content:encoded"] ?? "";
     expect(html.trim() !== "", `${at} has no text`);
 
@@ -76,8 +76,4 @@ export function checkSite({ dist, posts, site, allowPlaceholder }: Options): str
   return problems;
 }
 
-function elements(html: string): Node[] {
-  const found: Node[] = [];
-  walkSync(parse(html), (node: Node) => void (node.type === ELEMENT_NODE && found.push(node)));
-  return found;
-}
+const elements = (html: string): Node[] => querySelectorAll(parse(html), "*");

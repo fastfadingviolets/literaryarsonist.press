@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "@atcute/lexicons";
 import { SiteStandardDocument, SiteStandardPublication } from "@atcute/standard-site";
-import { documentRecord, hasRealDid, plainText, publicationRecord } from "../src/lib/atproto.ts";
+import { documentRecord, hasRealDid, mergeRecord, plainText, publicationRecord } from "../src/lib/atproto.ts";
 import { makePost, site } from "./fixtures.ts";
 
 test("a post becomes a valid standard.site document", () => {
@@ -12,7 +12,6 @@ test("a post becomes a valid standard.site document", () => {
   assert.equal(record.path, "/blog/hello/");
   assert.equal(record.content.text.markdown, "Hi *there*.");
   assert.equal(record.textContent, "Hi there.");
-  assert.deepEqual(JSON.parse(JSON.stringify(record)), record);
 });
 
 test("the blog becomes a valid standard.site publication", () => {
@@ -27,4 +26,8 @@ test("plain text keeps every word and no Markdown", () => {
 test("spots a placeholder account", () => {
   assert.equal(hasRealDid(site), true);
   assert.equal(hasRealDid({ ...site, did: "did:plc:placeholder" }), false);
+});
+
+test("merging replaces our fields, removes the ones we unset, and keeps the rest", () => {
+  assert.deepEqual(mergeRecord({ a: 1, b: 2, theirs: 3 }, { a: 9, b: undefined }), { a: 9, theirs: 3 });
 });

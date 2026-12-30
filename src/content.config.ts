@@ -1,10 +1,18 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
-import { postSchema } from "./lib/posts.ts";
+import { postSchema, readPosts } from "./lib/posts.ts";
+
+const files = glob({ pattern: "*.md", base: "./posts" });
 
 export const collections = {
   posts: defineCollection({
-    loader: glob({ pattern: "*.md", base: "./posts" }),
+    loader: {
+      ...files,
+      load: async (context) => {
+        readPosts(); // Applies the rules Astro's loader doesn't know about.
+        await files.load(context);
+      },
+    },
     schema: postSchema,
   }),
 };

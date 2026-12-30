@@ -1,7 +1,7 @@
 ---
 import { render } from "astro:content";
 import Page from "../../layouts/Page.astro";
-import { documentUri } from "../../lib/atproto.ts";
+import { DOCUMENT, documentUri } from "../../lib/atproto.ts";
 import { formatDate } from "../../lib/dates.ts";
 import { sortedPosts } from "../../lib/sorted-posts.ts";
 import { site } from "../../site.config.ts";
@@ -16,7 +16,7 @@ const { Content } = await render(post);
 ---
 
 <Page title={title} description={description}>
-  <link slot="head" rel="site.standard.document" href={documentUri(site, post.data.rkey)} />
+  <link slot="head" rel={DOCUMENT} href={documentUri(site, post.data.rkey)} />
   <article>
     <h1>{title}</h1>
     <p><time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time></p>

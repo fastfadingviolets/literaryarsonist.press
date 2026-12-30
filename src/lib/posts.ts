@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { validate as isTid } from "@atcute/tid";
+import { parseFrontmatter } from "astro/markdown";
 import { z } from "astro/zod";
 import { parse as parseYaml } from "yaml";
 
@@ -19,8 +20,6 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const HAS_ZONE = /(Z|[+-]\d{2}:\d{2})$/;
 
-export const isSlug = (value: string) => SLUG.test(value);
-
 export function slugify(title: string): string {
   return title
     .normalize("NFKD")
@@ -30,14 +29,22 @@ export function slugify(title: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export function splitFrontmatter(source: string): { frontmatter: string; body: string } {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(source);
-  if (!match) throw new Error("must start with frontmatter between --- lines");
-  return { frontmatter: match[1]!, body: match[2]!.trim() };
+/** Uses Astro's own splitter, so the page and the record agree on where a post starts. */
+function splitFrontmatter(source: string): { frontmatter: string; body: string } {
+  const { rawFrontmatter, content } = parseFrontmatter(source);
+  if (!rawFrontmatter) throw new Error("must start with frontmatter between --- lines");
+  return { frontmatter: rawFrontmatter.trim(), body: content.trim() };
+}
+
+/** Sets a post's date, leaving the rest of its frontmatter as written. */
+export function datePost(source: string, date: Date): string {
+  const { frontmatter, body } = splitFrontmatter(source);
+  const undated = frontmatter.replace(/^pubDate:.*\r?\n?/m, "").trimEnd();
+  return `---\n${undated}\npubDate: ${date.toISOString()}\n---\n\n${body}\n`;
 }
 
 export function parsePost(slug: string, source: string): Post {
-  if (!isSlug(slug)) {
+  if (!SLUG.test(slug)) {
     throw new Error("filename may only use lowercase letters, numbers and single hyphens");
   }
   const { frontmatter, body } = splitFrontmatter(source);
