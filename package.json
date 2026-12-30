@@ -1,0 +1,28 @@
+{
+  "name": "literaryarsonist.press",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "node --test \"test/*.test.ts\"",
+    "new": "node scripts/new.ts",
+    "ready": "node scripts/ready.ts"
+  },
+  "dependencies": {
+    "@atcute/tid": "^1.1.5",
+    "astro": "^7.5.5",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3"
+  }
+}

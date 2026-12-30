@@ -1,0 +1,10 @@
+---
+import Page from "../../layouts/Page.astro";
+import PostList from "../../layouts/PostList.astro";
+import { sortedPosts } from "../../lib/sorted-posts.ts";
+---
+
+<Page title="Blog">
+  <h1>Blog</h1>
+  <PostList posts={await sortedPosts()} />
+</Page>

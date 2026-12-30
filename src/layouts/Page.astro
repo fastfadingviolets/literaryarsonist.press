@@ -1,0 +1,49 @@
+---
+import { site } from "../site.config.ts";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = site.description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · ${site.name}` : site.name}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <slot name="head" />
+    <style is:global>
+      :root {
+        color-scheme: light dark;
+        font: 1.125rem/1.6 Georgia, serif;
+      }
+      body {
+        max-width: 38rem;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+      pre {
+        overflow-x: auto;
+      }
+      nav a {
+        margin-right: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main"><a href="/">{site.name}</a><a href="/blog/">Blog</a><a href="/about/">About</a></nav>
+    </header>
+    <main><slot /></main>
+  </body>
+</html>
