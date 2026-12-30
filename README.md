@@ -1,27 +1,27 @@
 # literaryarsonist.press
 
-A personal site and blog. Each post is a Markdown file in `posts/`. Pushing to `main` puts it on the site, publishes it as a [standard.site](https://standard.site) record, and adds it to the feed that Buttondown emails to subscribers.
+A personal site with two publications, a blog and notes. Each post is a Markdown file whose folder decides its publication: `posts/notes/foo.md` appears at `/notes/foo/`. Pushing to `main` puts it on the site, publishes it as a [standard.site](https://standard.site) record, and adds it to that publication's feed. Buttondown emails out any feed you connect to it.
 
 ```
-posts/*.md ─► GitHub Action ─► GitHub Pages ─► atproto record
-                                    └─► rss.xml ─► Buttondown ─► inboxes
+posts/*/*.md ─► GitHub Action ─► GitHub Pages ─► atproto record
+                                      └─► <publication>/rss.xml ─► Buttondown ─► inboxes
 ```
 
 ## Write a post
 
 ```sh
-pnpm new "Title of the post"   # makes drafts/title-of-the-post.md
-vim drafts/title-of-the-post.md
-pnpm ready title-of-the-post   # dates it and moves it to posts/
-pnpm dev                       # preview
+pnpm new blog "Title of the post"   # or notes. Makes drafts/blog/title-of-the-post.md
+vim drafts/blog/title-of-the-post.md
+pnpm ready blog/title-of-the-post   # dates it and moves it to posts/blog/
+pnpm dev                            # preview
 git add posts && git commit -m "Post: title" && git push
 ```
 
-**Pushing emails subscribers**, usually within about an hour.
+**Pushing emails subscribers** if that publication's feed is connected to Buttondown, usually within about an hour.
 
 - `drafts/` is not in git, because this repo is public. Drafts exist only on your machine.
 - Never change a post's `rkey`: it ties the file to its record.
-- Never rename a post once it's published. That could email it again. The Action stops if you do.
+- Never rename a post, or move it to the other publication, once it's published. That could email it again. The Action stops if you do.
 - Optional fields are `description` and `tags`. Unknown fields are errors.
 - Put images in `public/images/` and link to them as `/images/cat.jpg`.
 
@@ -41,9 +41,15 @@ pnpm records --delete <id> --write
 unset ATPROTO_APP_PASSWORD
 ```
 
-## Change the blog's name, description or icon
+## Add an ordinary page
 
-Edit `src/site.config.ts` or `public/icon.png` (square, at least 256x256, under 1 MB). Push, then set the password as above and run `pnpm records --publication --write`. The Action doesn't do this part.
+Copy `src/pages/about.astro` and add a link in `src/layouts/Page.astro`. Ordinary pages have no record, feed item or email.
+
+## Change a publication's name, description or icon
+
+Edit `src/site.config.ts` or `public/icons/<publication>.png` (square, at least 256x256, under 1 MB). Push, then set the password as above and run `pnpm records --publication --write`. The Action doesn't do this part.
+
+To add a publication, add it to the list in `src/site.config.ts` and run the same command **before** pushing. The Action stops if a publication has no record. Get a new `rkey` with `node -p 'require("@atcute/tid").now()'`. Don't change a publication's `slug` or `rkey` once it has posts.
 
 ## When the Action fails
 
@@ -63,5 +69,3 @@ An `HTTP 401` in the records job means the app password is wrong or revoked. Mak
 pnpm install
 pnpm test && pnpm typecheck && pnpm build && pnpm check
 ```
-
-Until the real account ID is in `src/site.config.ts`, use `pnpm check --allow-placeholder`.

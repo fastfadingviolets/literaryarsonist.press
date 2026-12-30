@@ -1,0 +1,19 @@
+---
+import Page from "../../layouts/Page.astro";
+import PostList from "../../layouts/PostList.astro";
+import { PUBLICATION, publicationUri } from "../../lib/atproto.ts";
+import { publicationPaths } from "../../lib/publication-paths.ts";
+import { sortedPosts } from "../../lib/sorted-posts.ts";
+import { site } from "../../site.config.ts";
+
+export const getStaticPaths = publicationPaths;
+
+const { publication } = Astro.props;
+---
+
+<Page title={publication.label} description={publication.description}>
+  <link slot="head" rel={PUBLICATION} href={publicationUri(site, publication)} />
+  <h1>{publication.name}</h1>
+  <p>{publication.description} <a href={`/${publication.slug}/rss.xml`}>RSS</a></p>
+  <PostList posts={await sortedPosts(publication)} />
+</Page>

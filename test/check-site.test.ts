@@ -5,22 +5,27 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { documentUri, publicationUri } from "../src/lib/atproto.ts";
 import { checkSite } from "../src/lib/check-site.ts";
-import { makePost, site } from "./fixtures.ts";
+import { blog, makePost, notes, site } from "./fixtures.ts";
 
 const post = makePost();
 const url = "https://example.com/blog/hello/";
 const postTag = `<link rel="site.standard.document" href="${documentUri(site, post.rkey)}">`;
+const publicationTag = (p: typeof blog) => `<link rel="site.standard.publication" href="${publicationUri(site, p)}">`;
 const page = (head = "") => `<html><head>${head}</head><body></body></html>`;
 const item = (content = "&lt;p&gt;Hi&lt;/p&gt;", link = url, guid = link) =>
   `<item><link>${link}</link><guid isPermaLink="true">${guid}</guid><content:encoded>${content}</content:encoded></item>`;
 const feed = (...items: string[]) => `<rss><channel>${items.join("")}</channel></rss>`;
 
 const good: Record<string, string> = {
-  "index.html": page(`<link rel="site.standard.publication" href="${publicationUri(site)}">`),
+  "index.html": page(),
+  "blog/index.html": page(publicationTag(blog)),
+  "notes/index.html": page(publicationTag(notes)),
   "about/index.html": page(),
   "blog/hello/index.html": page(postTag),
-  ".well-known/site.standard.publication": publicationUri(site),
-  "rss.xml": feed(item()),
+  ".well-known/site.standard.publication/blog": publicationUri(site, blog),
+  ".well-known/site.standard.publication/notes": publicationUri(site, notes),
+  "blog/rss.xml": feed(item()),
+  "notes/rss.xml": feed(),
 };
 
 function check(changes: Record<string, string | null> = {}, options = {}) {
@@ -43,20 +48,22 @@ for (const [name, changes, message] of [
   ["a post with no tag", { "blog/hello/index.html": page() }, /hello.*atproto tag/],
   ["a post with the wrong tag", { "blog/hello/index.html": page(postTag.replace(post.rkey, "x")) }, /hello.*atproto tag/],
   ["a missing post page", { "blog/hello/index.html": null }, /missing/],
-  ["an untagged homepage", { "index.html": page() }, /index.html: atproto tag/],
+  ["an untagged publication page", { "notes/index.html": page() }, /notes.index.html: atproto tag/],
+  ["the other publication's tag", { "notes/index.html": page(publicationTag(blog)) }, /notes.index.html: atproto tag/],
+  ["the other publication's post in a feed", { "notes/rss.xml": feed(item()) }, /notes.*not a post in this publication/],
   ["a tag on an ordinary page", { "about/index.html": page(postTag) }, /about.*atproto tag/],
-  ["no .well-known file", { ".well-known/site.standard.publication": null }, /well-known/],
-  ["a wrong .well-known file", { ".well-known/site.standard.publication": "at://x" }, /well-known/],
-  ["no feed", { "rss.xml": null }, /rss.xml: missing/],
-  ["a post missing from the feed", { "rss.xml": feed() }, /exactly one item/],
-  ["a post twice in the feed", { "rss.xml": feed(item(), item()) }, /exactly one item/],
-  ["an ordinary page in the feed", { "rss.xml": feed(item(), item("x", "https://example.com/about/")) }, /not a blog post/],
-  ["a changed feed ID", { "rss.xml": feed(item("x", url, "other")) }, /wrong ID/],
-  ["an empty feed item", { "rss.xml": feed(item("")) }, /no text/],
-  ["a relative link", { "rss.xml": feed(item('&lt;a href="/about/"&gt;x&lt;/a&gt;')) }, /relative link/],
-  ["a broken link", { "rss.xml": feed(item('&lt;a href="https://example.com/nope/"&gt;x&lt;/a&gt;')) }, /doesn't exist/],
-  ["an image Astro would process", { "rss.xml": feed(item('&lt;img __ASTRO_IMAGE_="{}"&gt;')) }, /public\/images/],
-  ["a script", { "rss.xml": feed(item("&lt;script&gt;x&lt;/script&gt;")) }, /script/],
+  ["no .well-known file", { ".well-known/site.standard.publication/notes": null }, /well-known/],
+  ["a wrong .well-known file", { ".well-known/site.standard.publication/blog": "at://x" }, /well-known/],
+  ["no feed", { "blog/rss.xml": null }, /rss.xml: missing/],
+  ["a post missing from the feed", { "blog/rss.xml": feed() }, /exactly one item/],
+  ["a post twice in the feed", { "blog/rss.xml": feed(item(), item()) }, /exactly one item/],
+  ["an ordinary page in the feed", { "blog/rss.xml": feed(item(), item("x", "https://example.com/about/")) }, /not a post in this publication/],
+  ["a changed feed ID", { "blog/rss.xml": feed(item("x", url, "other")) }, /wrong ID/],
+  ["an empty feed item", { "blog/rss.xml": feed(item("")) }, /no text/],
+  ["a relative link", { "blog/rss.xml": feed(item('&lt;a href="/about/"&gt;x&lt;/a&gt;')) }, /relative link/],
+  ["a broken link", { "blog/rss.xml": feed(item('&lt;a href="https://example.com/nope/"&gt;x&lt;/a&gt;')) }, /doesn't exist/],
+  ["an image Astro would process", { "blog/rss.xml": feed(item('&lt;img __ASTRO_IMAGE_="{}"&gt;')) }, /public\/images/],
+  ["a script", { "blog/rss.xml": feed(item("&lt;script&gt;x&lt;/script&gt;")) }, /script/],
 ] as [string, Record<string, string | null>, RegExp][]) {
   test(`rejects ${name}`, () => assert.match(check(changes).join("\n"), message));
 }

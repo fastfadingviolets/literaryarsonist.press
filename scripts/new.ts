@@ -1,23 +1,26 @@
-// pnpm new "Title": start a draft.
+// pnpm new <publication> "Title": start a draft.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { now } from "@atcute/tid";
 import { slugify } from "../src/lib/posts.ts";
+import { site } from "../src/site.config.ts";
 
-const title = process.argv.slice(2).join(" ").trim();
+const [publication = "", ...words] = process.argv.slice(2);
+const title = words.join(" ").trim();
 const slug = slugify(title);
-if (!slug) {
-  console.error('Usage: pnpm new "Title of the post"');
+const publications = site.publications.map((p) => p.slug);
+if (!publications.includes(publication) || !slug) {
+  console.error(`Usage: pnpm new <${publications.join("|")}> "Title of the post"`);
   process.exit(1);
 }
 
-const path = `drafts/${slug}.md`;
-for (const taken of [path, `posts/${slug}.md`]) {
+const path = `drafts/${publication}/${slug}.md`;
+for (const taken of [path, `posts/${publication}/${slug}.md`]) {
   if (existsSync(taken)) {
     console.error(`${taken} already exists.`);
     process.exit(1);
   }
 }
 
-mkdirSync("drafts", { recursive: true });
+mkdirSync(`drafts/${publication}`, { recursive: true });
 writeFileSync(path, `---\ntitle: ${JSON.stringify(title)}\nrkey: "${now()}"\n---\n\n`, { flag: "wx" });
 console.log(path);

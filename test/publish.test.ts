@@ -5,18 +5,18 @@ import { buffer } from "node:stream/consumers";
 import { type TestContext, test } from "node:test";
 import { DOCUMENT, documentRecord, mergeRecord, PUBLICATION, publicationRecord } from "../src/lib/atproto.ts";
 import { Pds } from "../src/lib/pds.ts";
-import { applyChanges, type Change, planDeletion, planPosts, planPublication } from "../src/lib/publish.ts";
-import { makePost, site } from "./fixtures.ts";
+import { applyChanges, type Change, planDeletion, planPosts, planPublications } from "../src/lib/publish.ts";
+import { blog, makePost, notes, site } from "./fixtures.ts";
 
 type Records = Record<string, Record<string, any>>;
 
 /** A small PDS on this machine: real HTTP, pages of two records, and the same conflict rules. */
-async function setup(t: TestContext, records: Records = {}, { withBlog = true } = {}) {
+async function setup(t: TestContext, records: Records = {}, { withPublications = true } = {}) {
   const store = new Map<string, { cid: string; value: any }>();
   let version = 0;
   const put = (collection: string, rkey: string, value: any) =>
     store.set(`${collection}/${rkey}`, { cid: `cid${++version}`, value });
-  if (withBlog) put(PUBLICATION, site.publicationRkey, blog());
+  if (withPublications) for (const p of [blog, notes]) put(PUBLICATION, p.rkey, storedPublication(p));
   for (const [rkey, value] of Object.entries(records)) put(DOCUMENT, rkey, value);
 
   const posts: string[] = [];
@@ -63,15 +63,16 @@ async function setup(t: TestContext, records: Records = {}, { withBlog = true } 
     applyChanges(await plan, { pds, write: true, password: "right", log, ...options });
   const run = (options = {}, local = [makePost()]) => apply(planPosts(site, local, pds, log), options);
   const remove = (rkey: string) => apply(planDeletion(site, [makePost()], pds, rkey));
-  const runBlog = (icon?: Uint8Array<ArrayBuffer>) => apply(planPublication(site, pds, icon));
+  const runPublications = (readIcon?: Parameters<typeof planPublications>[2]) =>
+    apply(planPublications(site, pds, readIcon));
   const get = (rkey: string, collection = DOCUMENT) => store.get(`${collection}/${rkey}`)?.value;
-  return { run, remove, runBlog, get, put, posts, lines };
+  return { run, remove, runPublications, get, put, posts, lines };
 }
 
 const post = makePost();
 // As stored: fields we left out are absent, not undefined.
 const published = mergeRecord({}, documentRecord(site, post));
-const blog = (icon?: unknown) => mergeRecord({}, publicationRecord(site, icon));
+const storedPublication = (p: typeof blog, icon?: unknown) => mergeRecord({}, publicationRecord(site, p, icon));
 
 test("creates a new post's record, then has nothing left to do", async (t) => {
   const { run, get, lines } = await setup(t);
@@ -86,7 +87,7 @@ test("a dry run needs no password and sends nothing", async (t) => {
   await run({ write: false, password: undefined });
   assert.deepEqual(posts, []);
   assert.equal(get(post.rkey), undefined);
-  assert.match(lines.join("\n"), /create hello\nDry run/);
+  assert.match(lines.join("\n"), /create blog\/hello\nDry run/);
 });
 
 test("updates an edited post and keeps what other apps added", async (t) => {
@@ -98,7 +99,7 @@ test("updates an edited post and keeps what other apps added", async (t) => {
 
 test("stops if a published post was renamed", async (t) => {
   const { run, posts } = await setup(t, { [post.rkey]: published });
-  await assert.rejects(run({}, [makePost("renamed")]), /published at \/blog\/hello\//);
+  await assert.rejects(run({}, [makePost("renamed")]), /published as \/hello\//);
   assert.deepEqual(posts, []);
 });
 
@@ -106,6 +107,19 @@ test("stops if a record belongs to another publication", async (t) => {
   const { run, posts } = await setup(t, { [post.rkey]: { ...published, site: "at://other" } });
   await assert.rejects(run(), /another publication/);
   assert.deepEqual(posts, []);
+});
+
+test("stops if a published post moved to the other publication", async (t) => {
+  const { run, posts } = await setup(t, { [post.rkey]: published });
+  await assert.rejects(run({}, [makePost("hello", post.rkey, notes)]), /another publication/);
+  assert.deepEqual(posts, []);
+});
+
+test("publishes to both publications", async (t) => {
+  const { run, get } = await setup(t);
+  await run({}, [post, makePost("hello", "3lzzzzzzzzz24", notes)]);
+  assert.match(get(post.rkey).site, new RegExp(`${blog.rkey}$`));
+  assert.match(get("3lzzzzzzzzz24").site, new RegExp(`${notes.rkey}$`));
 });
 
 test("reports records with no file, on every page, but keeps them", async (t) => {
@@ -131,8 +145,8 @@ test("deletes only the record it is told to", async (t) => {
 test("won't delete a post that still has a file, or another publication's record", async (t) => {
   const { remove, posts } = await setup(t, { [post.rkey]: published, "3lzzzzzzzzz24": { ...published, site: "at://other" } });
   await assert.rejects(remove(post.rkey), /still exists/);
-  await assert.rejects(remove("3lzzzzzzzzz24"), /no record/);
-  await assert.rejects(remove(""), /no record/);
+  await assert.rejects(remove("3lzzzzzzzzz24"), /no post record/);
+  await assert.rejects(remove(""), /no post record/);
   assert.deepEqual(posts, []);
 });
 
@@ -148,15 +162,15 @@ test("refuses to write without a password", async (t) => {
   assert.deepEqual(posts, []);
 });
 
-test("posts wait for the blog's own record, which --publication creates and updates", async (t) => {
-  const { run, runBlog, get, put } = await setup(t, {}, { withBlog: false });
-  await assert.rejects(run(), /--publication/);
-  await runBlog();
-  assert.deepEqual(get(site.publicationRkey, PUBLICATION), blog());
-  put(PUBLICATION, site.publicationRkey, { ...blog(), theirs: "kept" });
-  await runBlog(new Uint8Array([1, 2, 3]));
+test("posts wait for every publication's record, which --publication creates and updates", async (t) => {
+  const { run, runPublications, get, put } = await setup(t, {}, { withPublications: false });
+  put(PUBLICATION, blog.rkey, storedPublication(blog));
+  await assert.rejects(run(), /\/notes\/ has no record yet.*--publication/);
+  put(PUBLICATION, blog.rkey, { ...storedPublication(blog), name: "Old", theirs: "kept" });
+  await runPublications((p) => (p === notes ? new Uint8Array([1, 2, 3]) : undefined));
   const icon = { $type: "blob", ref: { $link: "x" }, mimeType: "image/png", size: 3 };
-  assert.deepEqual(get(site.publicationRkey, PUBLICATION), { ...blog(icon), theirs: "kept" });
+  assert.deepEqual(get(blog.rkey, PUBLICATION), { ...storedPublication(blog), theirs: "kept" });
+  assert.deepEqual(get(notes.rkey, PUBLICATION), storedPublication(notes, icon));
   await run();
   assert.ok(get(post.rkey));
 });

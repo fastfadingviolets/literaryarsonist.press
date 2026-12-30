@@ -3,10 +3,9 @@ import { join } from "node:path";
 import { XMLParser } from "fast-xml-parser";
 import { type Node, parse } from "ultrahtml";
 import { querySelectorAll } from "ultrahtml/selector";
-import type { Site } from "../site.config.ts";
-import { DOCUMENT, documentUri, hasRealDid, NO_REAL_DID, PUBLICATION, publicationUri } from "./atproto.ts";
-import type { Post } from "./posts.ts";
-import { postPath } from "./urls.ts";
+import type { Publication, Site } from "../site.config.ts";
+import { DOCUMENT, documentUri, hasRealDid, NO_REAL_DID, PUBLICATION, publicationUri, publicationUrl } from "./atproto.ts";
+import { type Post, postId } from "./posts.ts";
 
 type Options = { dist: string; posts: Post[]; site: Site; allowPlaceholder?: boolean };
 
@@ -17,13 +16,15 @@ export function checkSite({ dist, posts, site, allowPlaceholder }: Options): str
 
   expect(allowPlaceholder || hasRealDid(site), NO_REAL_DID);
 
-  // Tags: exactly the right one on each post and the homepage, and none elsewhere.
-  const expected = new Map([["index.html", `${PUBLICATION} ${publicationUri(site)}`]]);
+  // Tags: exactly the right one on each post and publication page, and none elsewhere.
+  const expected = new Map(
+    site.publications.map((p) => [`${p.slug}/index.html`, `${PUBLICATION} ${publicationUri(site, p)}`]),
+  );
   for (const post of posts) {
-    const page = join(postPath(post.slug), "index.html").slice(1);
+    const page = `${postId(post)}/index.html`;
     expected.set(page, `${DOCUMENT} ${documentUri(site, post.rkey)}`);
-    expect(existsSync(join(dist, page)), `${page}: missing`);
   }
+  for (const page of expected.keys()) expect(existsSync(join(dist, page)), `${page}: missing`);
   for (const page of readdirSync(dist, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".html"))) {
     const tags = elements(readFileSync(join(dist, page), "utf8"))
       .filter((el) => el.name === "link" && [DOCUMENT, PUBLICATION].includes(el.attributes.rel))
@@ -32,25 +33,35 @@ export function checkSite({ dist, posts, site, allowPlaceholder }: Options): str
     expect(tags.join() === wanted, `${page}: atproto tag is [${tags}], expected [${wanted}]`);
   }
 
-  const wellKnown = join(dist, ".well-known", PUBLICATION);
-  expect(
-    existsSync(wellKnown) && readFileSync(wellKnown, "utf8").trim() === publicationUri(site),
-    `.well-known/${PUBLICATION}: missing or wrong`,
-  );
+  for (const publication of site.publications) {
+    const wellKnown = `.well-known/${PUBLICATION}/${publication.slug}`;
+    const file = join(dist, wellKnown);
+    expect(
+      existsSync(file) && readFileSync(file, "utf8").trim() === publicationUri(site, publication),
+      `${wellKnown}: missing or wrong`,
+    );
+    problems.push(...checkFeed({ dist, site, publication, posts: posts.filter((p) => p.publication === publication) }));
+  }
+  return problems;
+}
 
-  // Feed: whatever is in here gets emailed.
-  const feed = join(dist, "rss.xml");
-  if (!existsSync(feed)) return [...problems, "rss.xml: missing"];
-  const parser = new XMLParser({ isArray: (name) => name === "item", parseTagValue: false });
-  const items: Record<string, any>[] = parser.parse(readFileSync(feed, "utf8")).rss.channel.item ?? [];
-  const urls = new Set(posts.map((post) => site.url + postPath(post.slug)));
+/** Whatever is in a feed can get emailed. */
+function checkFeed({ dist, site, publication, posts }: Omit<Options, "allowPlaceholder"> & { publication: Publication }) {
+  const problems: string[] = [];
+  const expect = (ok: boolean, problem: string) => void (ok || problems.push(problem));
+
+  const name = `${publication.slug}/rss.xml`;
+  if (!existsSync(join(dist, name))) return [`${name}: missing`];
+  const parser = new XMLParser({ isArray: (tag) => tag === "item", parseTagValue: false });
+  const items: Record<string, any>[] = parser.parse(readFileSync(join(dist, name), "utf8")).rss.channel.item ?? [];
+  const urls = new Set(posts.map((post) => `${publicationUrl(site, publication)}/${post.slug}/`));
 
   for (const url of urls) {
-    expect(items.filter((item) => item.link === url).length === 1, `rss.xml: needs exactly one item for ${url}`);
+    expect(items.filter((item) => item.link === url).length === 1, `${name}: needs exactly one item for ${url}`);
   }
   for (const item of items) {
-    const at = `rss.xml: ${item.link}`;
-    expect(urls.has(item.link), `${at} is not a blog post`);
+    const at = `${name}: ${item.link}`;
+    expect(urls.has(item.link), `${at} is not a post in this publication`);
     expect(item.guid === item.link, `${at} has the wrong ID`);
     const html = item["content:encoded"] ?? "";
     expect(html.trim() !== "", `${at} has no text`);

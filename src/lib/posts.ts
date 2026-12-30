@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { validate as isTid } from "@atcute/tid";
 import { parseFrontmatter } from "astro/markdown";
 import { z } from "astro/zod";
 import { parse as parseYaml } from "yaml";
+import { type Publication, site } from "../site.config.ts";
 
 /** Strict, so a misspelled field is an error instead of being ignored. */
 export const postSchema = z.strictObject({
@@ -14,7 +15,10 @@ export const postSchema = z.strictObject({
   tags: z.array(z.string()).optional(),
 });
 
-export type Post = z.infer<typeof postSchema> & { slug: string; body: string };
+export type Post = z.infer<typeof postSchema> & { publication: Publication; slug: string; body: string };
+
+/** Where a post lives, on the site and in posts/: "blog/my-post". */
+export const postId = ({ publication, slug }: Post) => `${publication.slug}/${slug}`;
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,7 +47,7 @@ export function datePost(source: string, date: Date): string {
   return `---\n${undated}\npubDate: ${date.toISOString()}\n---\n\n${body}\n`;
 }
 
-export function parsePost(slug: string, source: string): Post {
+export function parsePost(publication: Publication, slug: string, source: string): Post {
   if (!SLUG.test(slug)) {
     throw new Error("filename may only use lowercase letters, numbers and single hyphens");
   }
@@ -59,27 +63,38 @@ export function parsePost(slug: string, source: string): Post {
     throw new Error(result.error.issues.map((i) => `${i.path.join(".") || "frontmatter"}: ${i.message}`).join("; "));
   }
   if (!body) throw new Error("has no text");
-  return { ...result.data, slug, body };
+  return { ...result.data, publication, slug, body };
 }
 
-export function readPosts(dir = "posts"): Post[] {
-  const posts = readdirSync(dir)
-    .filter((name) => name.endsWith(".md"))
-    .sort()
-    .map((name) => {
-      const path = join(dir, name);
-      try {
-        return parsePost(basename(name, ".md"), readFileSync(path, "utf8"));
-      } catch (error) {
-        throw new Error(`${path}: ${(error as Error).message}`);
-      }
-    });
+export function readPosts(dir = "posts", publications = site.publications): Post[] {
+  const folders = new Set(publications.map(({ slug }) => slug));
+  for (const name of readdirSync(dir)) {
+    if (!name.startsWith(".") && !folders.has(name)) {
+      throw new Error(`${join(dir, name)}: posts go in a publication's folder: ${[...folders].join(", ")}`);
+    }
+  }
+
+  const posts = publications.flatMap((publication) => {
+    const folder = join(dir, publication.slug);
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder)
+      .filter((name) => name.endsWith(".md"))
+      .sort()
+      .map((name) => {
+        const path = join(folder, name);
+        try {
+          return parsePost(publication, basename(name, ".md"), readFileSync(path, "utf8"));
+        } catch (error) {
+          throw new Error(`${path}: ${(error as Error).message}`);
+        }
+      });
+  });
 
   const seen = new Map<string, string>();
-  for (const { rkey, slug } of posts) {
-    const other = seen.get(rkey);
-    if (other) throw new Error(`posts/${other}.md and posts/${slug}.md have the same rkey`);
-    seen.set(rkey, slug);
+  for (const post of posts) {
+    const other = seen.get(post.rkey);
+    if (other) throw new Error(`posts/${other}.md and posts/${postId(post)}.md have the same rkey`);
+    seen.set(post.rkey, postId(post));
   }
   return posts;
 }

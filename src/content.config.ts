@@ -2,7 +2,7 @@ import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { postSchema, readPosts } from "./lib/posts.ts";
 
-const files = glob({ pattern: "*.md", base: "./posts" });
+const files = glob({ pattern: "*/*.md", base: "./posts" });
 
 export const collections = {
   posts: defineCollection({

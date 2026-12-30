@@ -17,7 +17,11 @@ const { title, description = site.description } = Astro.props;
     <title>{title ? `${title} · ${site.name}` : site.name}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
-    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    {
+      site.publications.map(({ slug, name }) => (
+        <link rel="alternate" type="application/rss+xml" title={name} href={`/${slug}/rss.xml`} />
+      ))
+    }
     <slot name="head" />
     <style is:global>
       :root {
@@ -52,7 +56,11 @@ const { title, description = site.description } = Astro.props;
   </head>
   <body>
     <header>
-      <nav aria-label="Main"><a href="/">{site.name}</a><a href="/blog/">Blog</a><a href="/about/">About</a></nav>
+      <nav aria-label="Main">
+        <a href="/">{site.name}</a>
+        {site.publications.map(({ slug, label }) => <a href={`/${slug}/`}>{label}</a>)}
+        <a href="/about/">About</a>
+      </nav>
     </header>
     <main><slot /></main>
   </body>

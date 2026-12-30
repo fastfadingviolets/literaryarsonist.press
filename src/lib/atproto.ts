@@ -3,14 +3,14 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { toString } from "mdast-util-to-string";
 import { gfm } from "micromark-extension-gfm";
-import type { Site } from "../site.config.ts";
+import type { Publication, Site } from "../site.config.ts";
 import type { Post } from "./posts.ts";
-import { postPath } from "./urls.ts";
 
 export const PUBLICATION = "site.standard.publication";
 export const DOCUMENT = "site.standard.document";
 
-export const publicationUri = (site: Site) => `at://${site.did}/${PUBLICATION}/${site.publicationRkey}`;
+export const publicationUrl = (site: Site, { slug }: Publication) => `${site.url}/${slug}`;
+export const publicationUri = (site: Site, { rkey }: Publication) => `at://${site.did}/${PUBLICATION}/${rkey}`;
 export const documentUri = (site: Site, rkey: string) => `at://${site.did}/${DOCUMENT}/${rkey}`;
 
 export const NO_REAL_DID = "src/site.config.ts: did is not a real account ID";
@@ -26,8 +26,8 @@ export const mergeRecord = (existing: object, ours: object): Record<string, unkn
 export function documentRecord(site: Site, post: Post) {
   return {
     $type: DOCUMENT,
-    site: publicationUri(site),
-    path: postPath(post.slug),
+    site: publicationUri(site, post.publication),
+    path: `/${post.slug}/`, // Added to the publication's address.
     title: post.title,
     description: post.description || undefined,
     publishedAt: post.pubDate.toISOString(),
@@ -41,12 +41,12 @@ export function documentRecord(site: Site, post: Post) {
   };
 }
 
-export function publicationRecord(site: Site, icon?: unknown) {
+export function publicationRecord(site: Site, publication: Publication, icon?: unknown) {
   return {
     $type: PUBLICATION,
-    url: site.url,
-    name: site.name,
-    description: site.description,
+    url: publicationUrl(site, publication),
+    name: publication.name,
+    description: publication.description,
     icon,
     preferences: { showInDiscover: true },
   };
